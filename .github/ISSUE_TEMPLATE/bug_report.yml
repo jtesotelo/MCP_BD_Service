@@ -1,0 +1,44 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Security problems: please report them privately instead (see SECURITY.md)."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the tool call or query, what you expected and what you got.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `mcp-bd-service --version`
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      options: [SQLite, PostgreSQL, MySQL / MariaDB, SQL Server, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Transport
+      options: [stdio, Streamable HTTP, Docker]
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      placeholder: Claude Desktop, VS Code Copilot, Cursor, OpenAI API, mcp-bd-service chat...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Remove tokens, connection strings and personal data first.
+      render: text

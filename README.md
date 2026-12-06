@@ -188,10 +188,15 @@ src/mcp_bd_service/
 ├── catalog/             # semantic catalog + `catalog init`
 └── analytics/profile.py # column statistics
 server.json              # MCP Registry metadata
+CHANGELOG.md, CONTRIBUTING.md, SECURITY.md
 Dockerfile, docker-compose.yml, render.yaml
 docs/DEPLOYMENT.md
 tests/
 ```
+
+## Contributing
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Roadmap
 
@@ -200,4 +205,4 @@ tests/
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE).

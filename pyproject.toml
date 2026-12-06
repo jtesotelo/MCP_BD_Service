@@ -48,6 +48,7 @@ mcp-bd-service = "mcp_bd_service.cli:main"
 Homepage = "https://github.com/jtesotelo/MCP_BD_Service"
 Repository = "https://github.com/jtesotelo/MCP_BD_Service"
 Issues = "https://github.com/jtesotelo/MCP_BD_Service/issues"
+Changelog = "https://github.com/jtesotelo/MCP_BD_Service/blob/main/CHANGELOG.md"
 
 [tool.hatch.version]
 path = "src/mcp_bd_service/__init__.py"
@@ -56,7 +57,7 @@ path = "src/mcp_bd_service/__init__.py"
 packages = ["src/mcp_bd_service"]
 
 [tool.hatch.build.targets.sdist]
-only-include = ["src", "tests", "README.md", "LICENSE", "pyproject.toml", "server.json"]
+only-include = ["src", "tests", "README.md", "LICENSE", "CHANGELOG.md", "pyproject.toml", "server.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
