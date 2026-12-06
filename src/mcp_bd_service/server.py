@@ -4,7 +4,8 @@ The server knows nothing about the data in advance: it discovers the
 schema at runtime, so any MCP client (Claude, Copilot, Cursor, ChatGPT,
 local models...) can explore the database and answer questions about it.
 
-Run:  python -m src.server [--db-url URL] [--transport stdio|http]
+Run:  mcp-bd-service [--db-url URL] [--transport stdio|http]
+      (or python -m mcp_bd_service.server)
 """
 
 from __future__ import annotations
@@ -16,12 +17,12 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
-from src import config
-from src.analytics.profile import profile_column as _profile_column
-from src.catalog import catalog
-from src.db import executor
-from src.db.engine import dialect_name
-from src.db.introspect import (
+from mcp_bd_service import __version__, config
+from mcp_bd_service.analytics.profile import profile_column as _profile_column
+from mcp_bd_service.catalog import catalog
+from mcp_bd_service.db import executor
+from mcp_bd_service.db.engine import dialect_name
+from mcp_bd_service.db.introspect import (
     get_schema,
     referenced_by,
     relationships,
@@ -178,15 +179,20 @@ def explore_database(question: str) -> str:
     )
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(prog="python -m src.server")
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        prog="mcp-bd-service",
+        description="Read-only MCP server for SQL databases. "
+        "Other commands: catalog init, sample-db, chat.",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--db-url", help="SQLAlchemy URL (overrides DATABASE_URL).")
     parser.add_argument("--transport", choices=["stdio", "http"],
                         help="stdio for local clients, http for remote ones "
                              "(overrides MCP_TRANSPORT; default stdio).")
     parser.add_argument("--host", help="HTTP bind address (overrides MCP_HOST).")
     parser.add_argument("--port", type=int, help="HTTP port (overrides MCP_PORT).")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     overrides = {
         "DATABASE_URL": args.db_url,
@@ -201,7 +207,7 @@ def main() -> None:
     settings = config.get_settings()
 
     if settings.transport == "http":
-        from src import http_app
+        from mcp_bd_service import http_app
 
         try:
             http_app.run(mcp, settings)

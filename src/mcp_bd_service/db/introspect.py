@@ -10,8 +10,8 @@ from typing import Any
 from sqlalchemy import column as sa_column, func, inspect, select, table as sa_table_
 from sqlalchemy.sql.expression import TableClause
 
-from src import config
-from src.db.engine import get_engine, limited_connection
+from mcp_bd_service import config
+from mcp_bd_service.db.engine import get_engine, limited_connection
 
 
 @dataclass

@@ -6,9 +6,9 @@ import pytest
 from mcp.shared.memory import create_connected_server_and_client_session
 from sqlalchemy import text
 
-from src import config
-from src.db.engine import get_engine
-from src.server import mcp
+from mcp_bd_service import config
+from mcp_bd_service.db.engine import get_engine
+from mcp_bd_service.server import mcp
 from tests.conftest import ToolCallError, parse_result
 
 pytestmark = pytest.mark.anyio

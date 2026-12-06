@@ -10,7 +10,6 @@ from typing import Callable
 
 from dotenv import load_dotenv
 
-PROJECT_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_DATABASE_URL = "sqlite:///database/sample.db"
 
 _reset_hooks: list[Callable[[], None]] = []
@@ -41,7 +40,7 @@ class Settings:
     allowed_tables: frozenset[str] = field(default_factory=frozenset)
     denied_tables: frozenset[str] = field(default_factory=frozenset)
     masked_columns: frozenset[str] = field(default_factory=frozenset)
-    catalog_path: Path = PROJECT_DIR / "metadata" / "catalog.yaml"
+    catalog_path: Path = Path("metadata") / "catalog.yaml"
     count_rows_max_tables: int = 50
     log_level: str = "INFO"
     # HTTP transport
@@ -73,7 +72,7 @@ def get_settings() -> Settings:
         catalog_path=(
             Path(catalog).expanduser()
             if catalog
-            else PROJECT_DIR / "metadata" / "catalog.yaml"
+            else Path("metadata") / "catalog.yaml"
         ),
         count_rows_max_tables=int(env.get("COUNT_ROWS_MAX_TABLES", "50")),
         log_level=env.get("FASTMCP_LOG_LEVEL", "INFO").upper(),

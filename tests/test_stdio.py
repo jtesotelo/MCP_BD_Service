@@ -15,7 +15,7 @@ pytestmark = pytest.mark.anyio
 async def test_server_over_stdio(sample_db):
     params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "src.server"],
+        args=["-m", "mcp_bd_service.server"],
         cwd=str(PROJECT_DIR),
         env={**os.environ, **env_for(sample_db)},
     )

@@ -3,11 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from scripts.create_database import create
-from src import config
+from mcp_bd_service import config
+from mcp_bd_service.sample_data import SAMPLE_CATALOG, create
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
-EXAMPLE_CATALOG = PROJECT_DIR / "metadata" / "catalog.example.yaml"
+EXAMPLE_CATALOG = Path(str(SAMPLE_CATALOG))
 
 
 @pytest.fixture
@@ -32,6 +32,8 @@ def env_for(db: Path) -> dict[str, str]:
         "MAX_ROWS": "200",
         "QUERY_TIMEOUT_SECONDS": "10",
         "FASTMCP_LOG_LEVEL": "WARNING",
+        "MCP_TRANSPORT": "stdio",
+        "MCP_AUTH_TOKENS": "",
     }
 
 

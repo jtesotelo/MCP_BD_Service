@@ -1,4 +1,4 @@
-"""CLI: python -m src.catalog init [--force]
+"""CLI: mcp-bd-service catalog init [--force]
 
 Writes a catalog skeleton (tables and columns of DATABASE_URL) to
 CATALOG_PATH so you can add descriptions and synonyms.
@@ -6,18 +6,18 @@ CATALOG_PATH so you can add descriptions and synonyms.
 
 import argparse
 
-from src import config
-from src.catalog.catalog import write_skeleton
-from src.db.introspect import get_schema
+from mcp_bd_service import config
+from mcp_bd_service.catalog.catalog import write_skeleton
+from mcp_bd_service.db.introspect import get_schema
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(prog="python -m src.catalog")
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="mcp-bd-service catalog")
     sub = parser.add_subparsers(dest="command", required=True)
     init = sub.add_parser("init", help="Generate a catalog skeleton from the database.")
     init.add_argument("--force", action="store_true",
                       help="Overwrite, keeping existing descriptions.")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.command == "init":
         path = config.get_settings().catalog_path

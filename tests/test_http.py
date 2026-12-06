@@ -11,8 +11,8 @@ import pytest
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
-from src.config import Settings
-from src.http_app import ConfigError, Gateway, transport_security, validate
+from mcp_bd_service.config import Settings
+from mcp_bd_service.http_app import ConfigError, Gateway, transport_security, validate
 from tests.conftest import PROJECT_DIR, env_for, parse_result
 
 pytestmark = pytest.mark.anyio
@@ -108,7 +108,7 @@ def http_server(sample_db):
     port = free_port()
     env = {**os.environ, **env_for(sample_db), "MCP_AUTH_TOKENS": TOKEN}
     proc = subprocess.Popen(
-        [sys.executable, "-m", "src.server", "--transport", "http", "--port", str(port)],
+        [sys.executable, "-m", "mcp_bd_service.server", "--transport", "http", "--port", str(port)],
         cwd=PROJECT_DIR, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
     )
     base = f"http://127.0.0.1:{port}"
@@ -163,7 +163,7 @@ async def test_http_rejects_foreign_host_header(http_server):
 def test_cli_refuses_public_bind_without_token(sample_db):
     env = {**os.environ, **env_for(sample_db), "MCP_AUTH_TOKENS": "", "MCP_ALLOW_NO_AUTH": ""}
     result = subprocess.run(
-        [sys.executable, "-m", "src.server", "--transport", "http", "--host", "0.0.0.0",
+        [sys.executable, "-m", "mcp_bd_service.server", "--transport", "http", "--host", "0.0.0.0",
          "--port", str(free_port())],
         cwd=PROJECT_DIR, env=env, capture_output=True, text=True, timeout=30,
     )

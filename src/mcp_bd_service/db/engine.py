@@ -13,7 +13,7 @@ from sqlalchemy import Connection, Engine, create_engine, event
 from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
 
-from src import config
+from mcp_bd_service import config
 
 # SQLAlchemy dialect name -> sqlglot dialect name.
 SQLGLOT_DIALECTS = {
@@ -40,7 +40,7 @@ def _sqlite_engine(database: str | None) -> Engine:
     if not path.is_file():
         raise FileNotFoundError(
             f"SQLite database not found: {path}. "
-            "Set DATABASE_URL or run: python scripts/create_database.py"
+            "Set DATABASE_URL, or create a demo database with: mcp-bd-service sample-db"
         )
     uri = path.as_uri() + "?mode=ro"
 

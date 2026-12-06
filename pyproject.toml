@@ -1,0 +1,63 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mcp-bd-service"
+dynamic = ["version"]
+description = "Generic read-only MCP server that lets any LLM explore and query SQL databases."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "jtesotelo" }]
+keywords = ["mcp", "model-context-protocol", "llm", "sql", "database", "text-to-sql", "sqlite", "postgresql"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Database",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "mcp>=1.30,<2",
+    "sqlalchemy>=2.0",
+    "sqlglot>=25",
+    "pyyaml>=6.0",
+    "python-dotenv>=1.0",
+    "uvicorn>=0.30",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.1"]
+mysql = ["pymysql>=1.1"]
+mssql = ["pyodbc>=5.0"]
+chat = ["ollama>=0.4"]
+dev = ["pytest>=8", "build>=1.2", "ollama>=0.4"]
+
+[project.scripts]
+mcp-bd-service = "mcp_bd_service.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/jtesotelo/MCP_BD_Service"
+Repository = "https://github.com/jtesotelo/MCP_BD_Service"
+Issues = "https://github.com/jtesotelo/MCP_BD_Service/issues"
+
+[tool.hatch.version]
+path = "src/mcp_bd_service/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mcp_bd_service"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["src", "tests", "README.md", "LICENSE", "pyproject.toml", "server.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

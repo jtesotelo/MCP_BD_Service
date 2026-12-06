@@ -9,10 +9,10 @@ from typing import Any, Iterable
 
 from sqlalchemy import select
 
-from src import config
-from src.db.engine import get_engine, limited_connection, sqlglot_dialect
-from src.db.introspect import TableInfo, get_schema, sa_table
-from src.db.query_guard import validate_query
+from mcp_bd_service import config
+from mcp_bd_service.db.engine import get_engine, limited_connection, sqlglot_dialect
+from mcp_bd_service.db.introspect import TableInfo, get_schema, sa_table
+from mcp_bd_service.db.query_guard import validate_query
 
 MASK = "***"
 

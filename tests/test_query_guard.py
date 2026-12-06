@@ -1,6 +1,6 @@
 import pytest
 
-from src.db.query_guard import QueryRejected, validate_query
+from mcp_bd_service.db.query_guard import QueryRejected, validate_query
 
 VISIBLE = {"customers", "orders", "products", "order_items"}
 

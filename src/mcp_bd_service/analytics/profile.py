@@ -7,9 +7,9 @@ from typing import Any
 
 from sqlalchemy import distinct, func, select
 
-from src.db.engine import limited_connection
-from src.db.executor import is_masked, jsonable
-from src.db.introspect import resolve_table, sa_table
+from mcp_bd_service.db.engine import limited_connection
+from mcp_bd_service.db.executor import is_masked, jsonable
+from mcp_bd_service.db.introspect import resolve_table, sa_table
 
 _NUMERIC = (int, float, decimal.Decimal)
 

@@ -18,7 +18,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from src.config import Settings
+from mcp_bd_service.config import Settings
 
 logger = logging.getLogger("mcp_bd_service.http")
 

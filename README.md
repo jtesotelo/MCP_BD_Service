@@ -1,17 +1,19 @@
 # MCP_BD_Service
 
-A **generic, read-only MCP server for SQL databases**. It knows nothing about your data in advance: it discovers tables, columns and relationships at runtime, so any MCP-capable LLM client (Claude, GitHub Copilot, Cursor, local models via Ollama...) can explore the database and answer questions about it.
+<!-- mcp-name: io.github.jtesotelo/mcp-bd-service -->
+
+A **generic, read-only MCP server for SQL databases**. It knows nothing about your data in advance: it discovers tables, columns and relationships at runtime, so any MCP-capable LLM client (Claude, GitHub Copilot, Cursor, the OpenAI API, local models via Ollama...) can explore the database and answer questions about it.
 
 Works with any database SQLAlchemy supports: SQLite, PostgreSQL, MySQL/MariaDB, SQL Server, and others.
 
 ## Architecture
 
 ```text
- MCP clients: Claude Desktop · VS Code Copilot · Cursor · OpenAI API · src/llm_client.py
+ MCP clients: Claude Desktop · VS Code Copilot · Cursor · OpenAI API · mcp-bd-service chat
                          │  MCP: stdio (local) or Streamable HTTP (remote)
                          │  HTTP: /health · bearer token · rate limit · CORS
  ┌───────────────────────▼────────────────────────────────────┐
- │ src/server.py (FastMCP)                                     │
+ │ server.py (FastMCP)                                         │
  │ tools: list_tables · describe_table · get_relationships     │
  │        search_schema · sample_rows · profile_column         │
  │        run_query          resource: schema://overview       │
@@ -32,45 +34,48 @@ Works with any database SQLAlchemy supports: SQLite, PostgreSQL, MySQL/MariaDB, 
 
 The LLM follows a progressive workflow instead of receiving the whole schema at once: `list_tables` / `search_schema` → `describe_table` / `profile_column` → `run_query`.
 
-## Quick start
+## Install
 
 ```bash
-pip install -r requirements.txt
-cp .env.example .env              # set DATABASE_URL
-python scripts/create_database.py # optional: synthetic demo database
-python -m src.server              # MCP server over stdio
+pip install mcp-bd-service                 # SQLite included
+pip install "mcp-bd-service[postgres]"     # or [mysql], [mssql], [chat]
 ```
 
-Point it at another database with `DATABASE_URL` in `.env` or `--db-url`:
+Or run it without installing, using [uv](https://docs.astral.sh/uv/):
 
 ```bash
-python -m src.server --db-url "postgresql+psycopg://readonly:pass@localhost/mydb"
+uvx mcp-bd-service --db-url "sqlite:////absolute/path/data.db"
 ```
 
-Install the driver for your database (e.g. `psycopg`, `pymysql`, `pyodbc`). For SQLite use an absolute path when the server is launched by an external client: `sqlite:////absolute/path/data.db`.
+Try it with a synthetic demo database:
 
-## Use it from an MCP client
+```bash
+mcp-bd-service sample-db      # creates ./database/sample.db and an example catalog
+```
 
-Example for Claude Desktop (`claude_desktop_config.json`); VS Code and Cursor use the same `command` / `args` / `env` fields:
+## Use it from an MCP client (local, stdio)
+
+Claude Desktop (`claude_desktop_config.json`); VS Code, Cursor and Claude Code use the same `command` / `args` / `env` fields:
 
 ```json
 {
   "mcpServers": {
     "database": {
-      "command": "/path/to/python",
-      "args": ["-m", "src.server"],
-      "cwd": "/path/to/MCP_BD_Service",
-      "env": { "DATABASE_URL": "sqlite:////path/to/data.db" }
+      "command": "uvx",
+      "args": ["mcp-bd-service"],
+      "env": { "DATABASE_URL": "sqlite:////absolute/path/data.db" }
     }
   }
 }
 ```
 
+For PostgreSQL: `"args": ["--from", "mcp-bd-service[postgres]", "mcp-bd-service"]` and `"DATABASE_URL": "postgresql+psycopg://readonly:password@host/db"`. Use absolute paths for SQLite.
+
 ## Remote access (Streamable HTTP)
 
 ```bash
 export MCP_AUTH_TOKENS=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
-python -m src.server --transport http --host 0.0.0.0 --port 8000
+mcp-bd-service --transport http --host 0.0.0.0 --port 8000
 ```
 
 - Endpoint: `http://HOST:8000/mcp` (Streamable HTTP, stateless). Health check: `GET /health`.
@@ -99,15 +104,16 @@ tools = [{"type": "mcp", "server_label": "database",
 
 ChatGPT connectors and claude.ai custom connectors expect OAuth; bearer tokens work with VS Code, Cursor, Claude Code, the OpenAI and Anthropic APIs and the console client. OAuth support is on the roadmap.
 
-### Local console client (Ollama)
+## Console chat with a local model (Ollama)
 
 ```bash
-python -m src.llm_client
+pip install "mcp-bd-service[chat]"
+mcp-bd-service chat
 ```
 
-A conversational chat that keeps history (`/reset` clears it, `/salir` exits). Configure `OLLAMA_MODEL` in `.env`. By default it starts the server locally; set `MCP_SERVER_URL` (and `MCP_CLIENT_TOKEN`) to chat with a remote server. Check that `→ Consultando herramienta MCP: run_query` appears in the console: a model writing SQL in its answer does not mean it ran it.
+A conversational chat that keeps history (`/reset` clears it, `/salir` exits). Set `OLLAMA_MODEL` in `.env`. By default it starts the server locally; set `MCP_SERVER_URL` (and `MCP_CLIENT_TOKEN`) to chat with a remote server. Check that `→ Consultando herramienta MCP: run_query` appears in the console: a model writing SQL in its answer does not mean it ran it.
 
-Inspect the tools visually: `npx @modelcontextprotocol/inspector python -m src.server`
+Inspect the tools visually: `npx @modelcontextprotocol/inspector mcp-bd-service`
 
 ## Tools
 
@@ -126,10 +132,10 @@ Inspect the tools visually: `npx @modelcontextprotocol/inspector python -m src.s
 Descriptions and synonyms help LLMs — especially small local models — map business language to tables ("pedidos" → `orders`).
 
 ```bash
-python -m src.catalog init   # writes a skeleton to CATALOG_PATH (metadata/catalog.yaml)
+mcp-bd-service catalog init   # writes a skeleton to CATALOG_PATH (default: metadata/catalog.yaml)
 ```
 
-Fill in the descriptions and synonyms. See `metadata/catalog.example.yaml`. Your own `metadata/catalog.yaml` is git-ignored.
+Fill in the descriptions and synonyms; `mcp-bd-service sample-db` writes a complete example. Your `metadata/catalog.yaml` is git-ignored.
 
 ## Security
 
@@ -144,39 +150,42 @@ In production, also connect with a database user that only has `SELECT` grants. 
 
 ## Configuration
 
-All settings are environment variables; see [.env.example](.env.example).
+All settings are environment variables (a `.env` in the working directory is loaded); see [.env.example](.env.example).
 
-## Tests
+## Development
 
 ```bash
-pip install -r requirements-dev.txt
+pip install -e ".[dev]"
 pytest
 ```
 
-The suite builds a synthetic database and covers the query guard, every tool through an MCP client, masking, limits, timeouts, HTTP authentication and rate limiting, and real stdio and HTTP servers.
+The suite builds a synthetic database and covers the query guard, every tool through an MCP client, masking, limits, timeouts, HTTP authentication and rate limiting, the CLI, and real stdio and HTTP servers. CI runs it on Python 3.10–3.13.
+
+### Releasing
+
+Pushing a tag `vX.Y.Z` runs [.github/workflows/release.yml](.github/workflows/release.yml): tests → build → PyPI (trusted publishing) → MCP Registry (GitHub OIDC). Bump the version in `src/mcp_bd_service/__init__.py` and `server.json` first (CI checks they match). One-time setup is described at the top of the workflow.
 
 ## Project structure
 
 ```text
-src/
+src/mcp_bd_service/
+├── cli.py               # `mcp-bd-service` command
 ├── config.py            # settings from environment / .env
-├── server.py            # MCP tools, resource, prompt and CLI
+├── server.py            # MCP tools, resource, prompt
 ├── http_app.py          # Streamable HTTP: auth, rate limit, CORS
-├── llm_client.py        # conversational Ollama client
+├── llm_client.py        # `mcp-bd-service chat` (Ollama)
+├── sample_data.py       # `mcp-bd-service sample-db`
 ├── db/                  # engine, introspection, query guard, executor
-├── catalog/             # semantic catalog + `python -m src.catalog init`
+├── catalog/             # semantic catalog + `catalog init`
 └── analytics/profile.py # column statistics
-scripts/create_database.py  # synthetic demo database
-metadata/catalog.example.yaml
+server.json              # MCP Registry metadata
 tests/
 ```
 
 ## Roadmap
 
 - OAuth 2.1 (for ChatGPT connectors and claude.ai)
-- Packaging (`pyproject.toml`, PyPI, MCP Registry)
 - Docker image and free-tier demo deployment
-- CI with GitHub Actions
 
 ## License
 

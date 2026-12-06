@@ -22,8 +22,7 @@ from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamable_http_client
 
 
-PROJECT_DIR = Path(__file__).resolve().parents[1]
-load_dotenv(PROJECT_DIR / ".env")
+load_dotenv(Path.cwd() / ".env")
 
 MODEL = os.getenv("OLLAMA_MODEL", "gemma4:e2b")
 # Ventana de contexto del modelo (Ollama usa un valor pequeño por defecto).
@@ -191,8 +190,7 @@ async def open_transport():
 
     server_params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "src.server"],
-        cwd=str(PROJECT_DIR),
+        args=["-m", "mcp_bd_service.server"],
         # Local subprocess always speaks stdio; hide INFO logs from the chat.
         env={**os.environ, "MCP_TRANSPORT": "stdio", "FASTMCP_LOG_LEVEL": "WARNING"},
     )
@@ -246,8 +244,12 @@ async def main():
             print("Hasta luego.")
 
 
-if __name__ == "__main__":
+def run() -> None:
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
         pass
+
+
+if __name__ == "__main__":
+    run()

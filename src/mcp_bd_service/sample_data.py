@@ -2,18 +2,24 @@
 
 All data is randomly generated (fixed seed): no real people or companies.
 
-Usage: python scripts/create_database.py [path]   (default: database/sample.db)
+Usage: mcp-bd-service sample-db [path]   (default: ./database/sample.db)
+
+It also writes an example semantic catalog next to the database.
 """
 
 from __future__ import annotations
 
+import argparse
 import random
+import shutil
 import sqlite3
 import sys
 from datetime import date, timedelta
+from importlib.resources import files
 from pathlib import Path
 
-DEFAULT_PATH = Path(__file__).resolve().parents[1] / "database" / "sample.db"
+DEFAULT_PATH = Path("database") / "sample.db"
+SAMPLE_CATALOG = files("mcp_bd_service") / "sample_catalog.yaml"
 
 FIRST = ["Ana", "Luis", "Marta", "Carlos", "Sofía", "Diego", "Lucía", "Pablo",
          "Elena", "Jorge", "Valeria", "Andrés", "Camila", "Mateo", "Paula"]
@@ -107,6 +113,23 @@ def create(path: Path = DEFAULT_PATH, seed: int = 42) -> Path:
     return path
 
 
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        prog="mcp-bd-service sample-db",
+        description="Create a synthetic demo SQLite database and example catalog.",
+    )
+    parser.add_argument("path", nargs="?", default=str(DEFAULT_PATH))
+    args = parser.parse_args(argv)
+
+    db = create(Path(args.path)).resolve()
+    catalog = db.with_suffix(".catalog.yaml")
+    with SAMPLE_CATALOG.open("rb") as src, catalog.open("wb") as dst:
+        shutil.copyfileobj(src, dst)
+    print(f"Sample database: {db}")
+    print(f"Example catalog: {catalog}")
+    print("Try it:")
+    print(f'  DATABASE_URL="sqlite:///{db}" CATALOG_PATH="{catalog}" mcp-bd-service')
+
+
 if __name__ == "__main__":
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_PATH
-    print(f"Sample database created at {create(target)}")
+    main(sys.argv[1:])

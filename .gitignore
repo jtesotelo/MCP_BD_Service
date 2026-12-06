@@ -28,3 +28,8 @@ logs/*.log
 # Your own semantic catalog (may describe private data)
 /metadata/catalog.yaml
 .pytest_cache/
+
+# Build artifacts
+dist/
+build/
+*.egg-info/

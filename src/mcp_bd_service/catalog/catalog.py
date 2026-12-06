@@ -10,7 +10,7 @@ The catalog is a YAML file (CATALOG_PATH, default metadata/catalog.yaml):
         columns:
           status: "Order status: pending, shipped, cancelled."
 
-Generate a skeleton with:  python -m src.catalog init
+Generate a skeleton with:  mcp-bd-service catalog init
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from typing import Any
 
 import yaml
 
-from src import config
+from mcp_bd_service import config
 
 
 @lru_cache
