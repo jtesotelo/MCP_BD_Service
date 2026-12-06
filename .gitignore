@@ -1,1 +1,26 @@
-/Commands_aux.txt
+# Data (never commit real databases)
+/database/*.db
+*.db
+*.sqlite
+*.sqlite3
+
+# Secrets
+.env
+
+# Local notes and docs
+/Commands_aux
+/estructura.txt
+*.docx
+
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Logs
+logs/*.log
+
+# OS
+.DS_Store
