@@ -24,3 +24,7 @@ logs/*.log
 
 # OS
 .DS_Store
+
+# Your own semantic catalog (may describe private data)
+/metadata/catalog.yaml
+.pytest_cache/

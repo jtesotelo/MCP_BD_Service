@@ -1,5 +1,7 @@
 mcp
-ollama
-pandas
+sqlalchemy
+sqlglot
 pyyaml
 python-dotenv
+# Console client for local models
+ollama

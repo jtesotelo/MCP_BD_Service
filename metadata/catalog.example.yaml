@@ -1,0 +1,32 @@
+# Example semantic catalog for the synthetic sample database
+# (scripts/create_database.py). Copy it to metadata/catalog.yaml, or
+# generate one for your own database with:  python -m src.catalog init
+database: Synthetic online store with customers, products and orders (2023-2025).
+tables:
+  customers:
+    description: Registered customers of the store.
+    synonyms: [clientes, compradores, usuarios]
+    columns:
+      email: Customer e-mail (personal data).
+      country: Country of residence.
+      created_at: Date the customer registered.
+  products:
+    description: Product catalog.
+    synonyms: [productos, artículos, catálogo]
+    columns:
+      category: "Product category: Electrónica, Hogar, Deportes or Libros."
+      price: Current list price in USD.
+  orders:
+    description: One row per customer order.
+    synonyms: [pedidos, compras, ventas]
+    columns:
+      status: "Order status: pending, shipped, delivered or cancelled."
+      order_date: Date the order was placed.
+  order_items:
+    description: Products included in each order (order lines).
+    synonyms: [líneas de pedido, detalle]
+    columns:
+      unit_price: Price paid per unit at order time.
+  order_totals:
+    description: View with the total amount of each order.
+    synonyms: [importe, facturación, total]

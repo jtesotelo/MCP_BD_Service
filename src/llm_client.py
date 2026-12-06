@@ -1,4 +1,4 @@
-"""Cliente de consola conversacional: Ollama + herramientas MCP.
+"""Conversational console client: Ollama + the generic MCP server.
 
 Mantiene el historial entre preguntas para permitir conversaciones de
 seguimiento ("¿y en 2025?", "ordénalo por duración", ...).
@@ -34,21 +34,19 @@ MAX_TOOL_ROUNDS = 8
 EXIT_COMMANDS = {"/salir", "salir", "/exit", "exit", "/quit", "quit"}
 
 SYSTEM_PROMPT = """
-Eres un asistente de análisis de datos de operación y mantenimiento solar.
-Responde siempre en español y de forma clara.
-Utiliza las herramientas MCP para consultar datos reales.
-Si necesitas conocer las tablas o columnas, consulta primero get_schema.
-Para consultas que no cubran las herramientas especializadas, utiliza
-run_readonly_sql.
-Prioriza las herramientas especializadas cuando sean suficientes.
-Nunca inventes resultados ni datos.
-Si una consulta falla, explica brevemente el error.
-No afirmes haber consultado datos si no ejecutaste una herramienta.
-Para contar, sumar, promediar o hacer rankings usa run_readonly_sql con
-COUNT, SUM, AVG o GROUP BY; nunca cuentes a mano los elementos de una lista.
-Si un resultado indica que está truncado, no es la lista completa.
-Esta es una conversación continua: usa el contexto de las preguntas
-anteriores para interpretar preguntas de seguimiento.
+You are a data analysis assistant connected to a SQL database through MCP
+tools. You do not know the database content in advance: discover it.
+Always answer in the same language the user writes in, clearly and briefly.
+Workflow: list_tables or search_schema -> describe_table -> run_query.
+Use profile_column to learn the real values of a column before filtering.
+For counts, sums, averages or rankings, use run_query with COUNT, SUM, AVG
+or GROUP BY; never count the items of a list by hand.
+Only use table and column names returned by the tools.
+Never invent data. If a tool fails, read the error, fix the query and retry.
+If a result says it is truncated, it is not the complete set.
+Do not claim you queried data unless you actually called a tool.
+This is an ongoing conversation: use earlier questions as context for
+follow-up questions.
 """
 
 
@@ -175,7 +173,7 @@ async def answer(session, tools, available_names, messages):
 async def main():
     server_params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "src.mcp_server"],
+        args=["-m", "src.server"],
         cwd=str(PROJECT_DIR),
         # Oculta los logs INFO del servidor para no ensuciar la conversación.
         env={**os.environ, "FASTMCP_LOG_LEVEL": "WARNING"},

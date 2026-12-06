@@ -1,136 +1,148 @@
 # MCP_BD_Service
 
-MVP local para consultar una base de datos SQLite de operación y mantenimiento usando **Ollama + FastMCP**. El modelo recibe herramientas MCP y decide cuándo invocarlas; no consulta SQLite directamente.
+A **generic, read-only MCP server for SQL databases**. It knows nothing about your data in advance: it discovers tables, columns and relationships at runtime, so any MCP-capable LLM client (Claude, GitHub Copilot, Cursor, local models via Ollama...) can explore the database and answer questions about it.
 
-## Arquitectura
+Works with any database SQLAlchemy supports: SQLite, PostgreSQL, MySQL/MariaDB, SQL Server, and others.
 
-```text
-Pregunta del usuario
-        ↓
-src/llm_client.py (Ollama)
-        ↓ MCP stdio
-src/mcp_server.py (FastMCP)
-        ↓
-src/database/repository.py
-        ↓
-src/database/connection.py
-        ↓
-database/HV_database.db (SQLite)
-```
-
-## Estructura
+## Architecture
 
 ```text
-MCP_BD_Service/
-├── database/HV_database.db
-├── src/
-│   ├── mcp_server.py
-│   ├── llm_client.py
-│   └── database/
-│       ├── connection.py
-│       └── repository.py
-└── tests/test_mcp_client.py
+ MCP clients: Claude Desktop · VS Code Copilot · Cursor · src/llm_client.py (Ollama)
+                         │  MCP (stdio)
+ ┌───────────────────────▼────────────────────────────────────┐
+ │ src/server.py (FastMCP)                                     │
+ │ tools: list_tables · describe_table · get_relationships     │
+ │        search_schema · sample_rows · profile_column         │
+ │        run_query          resource: schema://overview       │
+ └──────┬──────────────────┬──────────────────┬───────────────┘
+ ┌──────▼───────┐  ┌───────▼────────┐  ┌──────▼──────────────┐
+ │ db/introspect│  │ db/query_guard │  │ catalog (YAML)      │
+ │ tables, FKs, │  │ sqlglot: one   │  │ descriptions,       │
+ │ types        │  │ SELECT only,   │  │ synonyms            │
+ │              │  │ table rules    │  │                     │
+ └──────┬───────┘  └───────┬────────┘  └─────────────────────┘
+        └──────────┬───────┘
+            ┌──────▼──────────────┐
+            │ db/engine.py        │  read-only connection,
+            │ db/executor.py      │  timeouts, row limit, masking
+            └──────┬──────────────┘
+          SQLite · PostgreSQL · MySQL · SQL Server · ...
 ```
 
-## Requisitos
+The LLM follows a progressive workflow instead of receiving the whole schema at once: `list_tables` / `search_schema` → `describe_table` / `profile_column` → `run_query`.
 
-- Python 3.11 (entorno actual reportado).
-- Ollama instalado y ejecutándose localmente.
-- Un modelo compatible con tool calling descargado.
-- Dependencias Python del proyecto (`mcp[cli]`, `ollama` y las que use el repositorio).
-
-## Configuración y ejecución
-
-1. Activa el entorno Python del proyecto, por ejemplo:
-
-   ```bash
-   conda activate mcp_bd
-   ```
-
-2. Verifica el nombre exacto del modelo:
-
-   ```bash
-   ollama list
-   ```
-
-3. Copia `.env.example` a `.env` y ajusta `OLLAMA_MODEL` con ese nombre:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-   Coloca tu base SQLite en `database/HV_database.db` (no se versiona).
-
-4. Desde la raíz del repositorio ejecuta:
-
-   ```bash
-   python -m src.llm_client
-   ```
-
-El cliente inicia `src.mcp_server` como subproceso MCP usando stdio y descubre las herramientas disponibles automáticamente.
-
-La sesión es conversacional: conserva el historial, así que puedes hacer preguntas de seguimiento ("¿y en esa planta?", "ordénalo por duración"). Comandos: `/reset` borra el historial y `/salir` (o Ctrl+C) termina. El tamaño del historial, la ventana de contexto y el recorte de resultados grandes se ajustan en `.env` (ver `.env.example`).
-
-Para probar las herramientas sin LLM:
+## Quick start
 
 ```bash
-python tests/test_mcp_client.py
+pip install -r requirements.txt
+cp .env.example .env              # set DATABASE_URL
+python scripts/create_database.py # optional: synthetic demo database
+python -m src.server              # MCP server over stdio
 ```
 
-## Herramientas MCP
+Point it at another database with `DATABASE_URL` in `.env` or `--db-url`:
 
-- `get_plants`
-- `get_components`
-- `get_unavailability`
-- `get_unavailability_summary`
-- `get_unavailability_causes`
-- `get_unavailability_duration`
-- `get_schema`
-- `run_readonly_sql`
+```bash
+python -m src.server --db-url "postgresql+psycopg://readonly:pass@localhost/mydb"
+```
 
-La lista efectiva se obtiene del servidor al iniciar el cliente; este listado refleja las herramientas registradas durante el desarrollo y debe actualizarse si cambian.
+Install the driver for your database (e.g. `psycopg`, `pymysql`, `pyodbc`). For SQLite use an absolute path when the server is launched by an external client: `sqlite:////absolute/path/data.db`.
 
-## Esquema conocido
+## Use it from an MCP client
 
-- `component`: componentes, planta, tipo, ubicación funcional y tag.
-- `event`: relación entre indisponibilidad y componente.
-- `eventcause`: catálogo de causas.
-- `originsource`: catálogo de origen.
-- `timezone`: país y UTC.
-- `unavailability`: tiempos, descripción, causa, fuente y zona horaria.
+Example for Claude Desktop (`claude_desktop_config.json`); VS Code and Cursor use the same `command` / `args` / `env` fields:
 
-Relaciones conocidas:
-- `event.id_unavailability = unavailability.id_unavailability`
-- `event.id_component = component.id_component`
+```json
+{
+  "mcpServers": {
+    "database": {
+      "command": "/path/to/python",
+      "args": ["-m", "src.server"],
+      "cwd": "/path/to/MCP_BD_Service",
+      "env": { "DATABASE_URL": "sqlite:////path/to/data.db" }
+    }
+  }
+}
+```
 
-Consulta `get_schema` para confirmar las tablas y columnas reales antes de construir SQL nuevo.
+### Local console client (Ollama)
 
-## Ejemplos de preguntas
+```bash
+python -m src.llm_client
+```
 
-- ¿Cuántos componentes hay por planta?
-- ¿Cuáles son los tipos de componentes más frecuentes?
-- Usa `get_schema` para mostrar las tablas y columnas.
-- Usa `run_readonly_sql` para calcular el número de componentes por tipo.
+A conversational chat that keeps history (`/reset` clears it, `/salir` exits). Configure `OLLAMA_MODEL` in `.env`. Check that `→ Consultando herramienta MCP: run_query` appears in the console: a model writing SQL in its answer does not mean it ran it.
 
-Para comprobar SQL genérico, verifica en consola que se invoque `run_readonly_sql`. Que el modelo escriba SQL en la respuesta no demuestra que la consulta se haya ejecutado.
+Inspect the tools visually: `npx @modelcontextprotocol/inspector python -m src.server`
 
-## Seguridad y limitaciones
+## Tools
 
-- El MVP está pensado para uso individual local, no para acceso multiusuario.
-- No expongas el servidor ni la base de datos a una red sin diseñar autenticación, autorización y controles adicionales.
-- Confirma en el código actual los límites de filas y tiempo de `execute_readonly_query`.
-- Contrasta las cifras críticas con consultas conocidas.
-- No subas la base de datos ni secretos a un repositorio público.
-- Los controles de solo lectura no sustituyen la revisión de seguridad necesaria antes de producción.
+| Tool | Purpose |
+|---|---|
+| `list_tables` | Tables and views with row counts and descriptions |
+| `describe_table` | Columns, keys, foreign keys, referencing tables, sample rows |
+| `get_relationships` | All foreign keys (how to join tables) |
+| `search_schema` | Find tables/columns by keyword (accent-insensitive, fuzzy, uses catalog synonyms) |
+| `sample_rows` | First rows of a table |
+| `profile_column` | Nulls, distinct values, min/max/avg and most frequent values |
+| `run_query` | One read-only SQL query, with row and time limits |
 
-## Próximos pasos
+## Semantic catalog (optional, recommended)
 
-1. Registrar dependencias y versiones en `requirements.txt` o `pyproject.toml`.
-2. Completar pruebas automatizadas del repositorio y las herramientas MCP.
-3. Documentar errores esperados y validación de resultados.
-4. Centralizar la configuración del modelo y rutas.
-5. Diseñar autenticación, observabilidad, backups y despliegue antes de abrirlo a otros usuarios.
+Descriptions and synonyms help LLMs — especially small local models — map business language to tables ("pedidos" → `orders`).
 
-## Estado
+```bash
+python -m src.catalog init   # writes a skeleton to CATALOG_PATH (metadata/catalog.yaml)
+```
 
-MVP funcional local: cliente Ollama, servidor FastMCP, herramientas especializadas y SQL genérico de lectura. La cobertura completa de pruebas y la preparación para producción aún deben verificarse.
+Fill in the descriptions and synonyms. See `metadata/catalog.example.yaml`. Your own `metadata/catalog.yaml` is git-ignored.
+
+## Security
+
+Several independent layers:
+
+1. **Read-only connection**: SQLite opened with `mode=ro` + `query_only`; PostgreSQL/MySQL sessions set to read-only.
+2. **Query validation** with `sqlglot`: exactly one `SELECT`/`WITH` statement; no DML/DDL, `PRAGMA`, `ATTACH`, `SELECT INTO`, locking clauses, dangerous functions (`load_extension`, `pg_read_file`, `pg_sleep`...) or system tables; only visible tables.
+3. **Limits**: `MAX_ROWS`, `QUERY_TIMEOUT_SECONDS`.
+4. **Access control**: `ALLOWED_TABLES`, `DENIED_TABLES`, `MASKED_COLUMNS`.
+
+In production, also connect with a database user that only has `SELECT` grants. Do not expose the server to a network without authentication.
+
+## Configuration
+
+All settings are environment variables; see [.env.example](.env.example).
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The suite builds a synthetic database and covers the query guard, every tool through an MCP client, masking, limits, timeouts and the stdio server.
+
+## Project structure
+
+```text
+src/
+├── config.py            # settings from environment / .env
+├── server.py            # MCP tools, resource and prompt
+├── llm_client.py        # conversational Ollama client
+├── db/                  # engine, introspection, query guard, executor
+├── catalog/             # semantic catalog + `python -m src.catalog init`
+└── analytics/profile.py # column statistics
+scripts/create_database.py  # synthetic demo database
+metadata/catalog.example.yaml
+tests/
+```
+
+## Roadmap
+
+- HTTP transport (Streamable HTTP) with authentication for remote clients (ChatGPT, claude.ai)
+- Packaging (`pyproject.toml`, PyPI, MCP Registry)
+- Docker image and free-tier demo deployment
+- CI with GitHub Actions
+
+## License
+
+MIT
