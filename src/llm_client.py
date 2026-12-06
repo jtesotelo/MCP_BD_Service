@@ -10,12 +10,16 @@ import asyncio
 import json
 import os
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
+
+import httpx
 
 from dotenv import load_dotenv
 from ollama import chat
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+from mcp.client.streamable_http import streamable_http_client
 
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
@@ -170,16 +174,34 @@ async def answer(session, tools, available_names, messages):
     )
 
 
-async def main():
+@asynccontextmanager
+async def open_transport():
+    """Remote server if MCP_SERVER_URL is set; otherwise start it locally (stdio)."""
+    url = os.getenv("MCP_SERVER_URL")
+    if url:
+        token = os.getenv("MCP_CLIENT_TOKEN")
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        print(f"Connecting to remote MCP server: {url}")
+        async with httpx.AsyncClient(
+            headers=headers, timeout=httpx.Timeout(30, read=300)
+        ) as http:
+            async with streamable_http_client(url, http_client=http) as (read, write, _):
+                yield read, write
+        return
+
     server_params = StdioServerParameters(
         command=sys.executable,
         args=["-m", "src.server"],
         cwd=str(PROJECT_DIR),
-        # Oculta los logs INFO del servidor para no ensuciar la conversación.
-        env={**os.environ, "FASTMCP_LOG_LEVEL": "WARNING"},
+        # Local subprocess always speaks stdio; hide INFO logs from the chat.
+        env={**os.environ, "MCP_TRANSPORT": "stdio", "FASTMCP_LOG_LEVEL": "WARNING"},
     )
-
     async with stdio_client(server_params) as (read, write):
+        yield read, write
+
+
+async def main():
+    async with open_transport() as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
 

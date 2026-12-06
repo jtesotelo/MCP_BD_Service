@@ -4,7 +4,7 @@ The server knows nothing about the data in advance: it discovers the
 schema at runtime, so any MCP client (Claude, Copilot, Cursor, ChatGPT,
 local models...) can explore the database and answer questions about it.
 
-Run:  python -m src.server [--db-url URL]
+Run:  python -m src.server [--db-url URL] [--transport stdio|http]
 """
 
 from __future__ import annotations
@@ -181,11 +181,36 @@ def explore_database(question: str) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m src.server")
     parser.add_argument("--db-url", help="SQLAlchemy URL (overrides DATABASE_URL).")
+    parser.add_argument("--transport", choices=["stdio", "http"],
+                        help="stdio for local clients, http for remote ones "
+                             "(overrides MCP_TRANSPORT; default stdio).")
+    parser.add_argument("--host", help="HTTP bind address (overrides MCP_HOST).")
+    parser.add_argument("--port", type=int, help="HTTP port (overrides MCP_PORT).")
     args = parser.parse_args()
-    if args.db_url:
-        os.environ["DATABASE_URL"] = args.db_url
-        config.reset()
-    mcp.run(transport="stdio")
+
+    overrides = {
+        "DATABASE_URL": args.db_url,
+        "MCP_TRANSPORT": args.transport,
+        "MCP_HOST": args.host,
+        "MCP_PORT": str(args.port) if args.port else None,
+    }
+    for key, value in overrides.items():
+        if value:
+            os.environ[key] = value
+    config.reset()
+    settings = config.get_settings()
+
+    if settings.transport == "http":
+        from src import http_app
+
+        try:
+            http_app.run(mcp, settings)
+        except http_app.ConfigError as exc:
+            raise SystemExit(f"Configuration error: {exc}") from None
+    elif settings.transport == "stdio":
+        mcp.run(transport="stdio")
+    else:
+        raise SystemExit("MCP_TRANSPORT must be 'stdio' or 'http'.")
 
 
 if __name__ == "__main__":

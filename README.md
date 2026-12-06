@@ -7,8 +7,9 @@ Works with any database SQLAlchemy supports: SQLite, PostgreSQL, MySQL/MariaDB, 
 ## Architecture
 
 ```text
- MCP clients: Claude Desktop · VS Code Copilot · Cursor · src/llm_client.py (Ollama)
-                         │  MCP (stdio)
+ MCP clients: Claude Desktop · VS Code Copilot · Cursor · OpenAI API · src/llm_client.py
+                         │  MCP: stdio (local) or Streamable HTTP (remote)
+                         │  HTTP: /health · bearer token · rate limit · CORS
  ┌───────────────────────▼────────────────────────────────────┐
  │ src/server.py (FastMCP)                                     │
  │ tools: list_tables · describe_table · get_relationships     │
@@ -65,13 +66,46 @@ Example for Claude Desktop (`claude_desktop_config.json`); VS Code and Cursor us
 }
 ```
 
+## Remote access (Streamable HTTP)
+
+```bash
+export MCP_AUTH_TOKENS=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
+python -m src.server --transport http --host 0.0.0.0 --port 8000
+```
+
+- Endpoint: `http://HOST:8000/mcp` (Streamable HTTP, stateless). Health check: `GET /health`.
+- Every request needs `Authorization: Bearer <token>`. Several comma-separated tokens are accepted, so you can rotate them.
+- The server refuses to bind a non-local address without a token (override with `MCP_ALLOW_NO_AUTH=true` only behind your own auth proxy).
+- Rate limit per client (`MCP_RATE_LIMIT_PER_MINUTE`), DNS-rebinding protection (`MCP_ALLOWED_HOSTS`), optional CORS (`MCP_CORS_ORIGINS`).
+- Always serve it behind HTTPS (cloud platforms provide it).
+
+Client examples:
+
+```jsonc
+// VS Code (.vscode/mcp.json)
+{ "servers": { "database": { "type": "http", "url": "https://your-host/mcp",
+  "headers": { "Authorization": "Bearer ${input:mcp-token}" } } },
+  "inputs": [{ "id": "mcp-token", "type": "promptString", "password": true,
+               "description": "MCP token" }] }
+```
+
+```python
+# OpenAI Responses API
+tools = [{"type": "mcp", "server_label": "database",
+          "server_url": "https://your-host/mcp",
+          "headers": {"Authorization": f"Bearer {token}"},
+          "require_approval": "never"}]
+```
+
+ChatGPT connectors and claude.ai custom connectors expect OAuth; bearer tokens work with VS Code, Cursor, Claude Code, the OpenAI and Anthropic APIs and the console client. OAuth support is on the roadmap.
+
 ### Local console client (Ollama)
 
 ```bash
 python -m src.llm_client
 ```
 
-A conversational chat that keeps history (`/reset` clears it, `/salir` exits). Configure `OLLAMA_MODEL` in `.env`. Check that `→ Consultando herramienta MCP: run_query` appears in the console: a model writing SQL in its answer does not mean it ran it.
+A conversational chat that keeps history (`/reset` clears it, `/salir` exits). Configure `OLLAMA_MODEL` in `.env`. By default it starts the server locally; set `MCP_SERVER_URL` (and `MCP_CLIENT_TOKEN`) to chat with a remote server. Check that `→ Consultando herramienta MCP: run_query` appears in the console: a model writing SQL in its answer does not mean it ran it.
 
 Inspect the tools visually: `npx @modelcontextprotocol/inspector python -m src.server`
 
@@ -119,14 +153,15 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The suite builds a synthetic database and covers the query guard, every tool through an MCP client, masking, limits, timeouts and the stdio server.
+The suite builds a synthetic database and covers the query guard, every tool through an MCP client, masking, limits, timeouts, HTTP authentication and rate limiting, and real stdio and HTTP servers.
 
 ## Project structure
 
 ```text
 src/
 ├── config.py            # settings from environment / .env
-├── server.py            # MCP tools, resource and prompt
+├── server.py            # MCP tools, resource, prompt and CLI
+├── http_app.py          # Streamable HTTP: auth, rate limit, CORS
 ├── llm_client.py        # conversational Ollama client
 ├── db/                  # engine, introspection, query guard, executor
 ├── catalog/             # semantic catalog + `python -m src.catalog init`
@@ -138,7 +173,7 @@ tests/
 
 ## Roadmap
 
-- HTTP transport (Streamable HTTP) with authentication for remote clients (ChatGPT, claude.ai)
+- OAuth 2.1 (for ChatGPT connectors and claude.ai)
 - Packaging (`pyproject.toml`, PyPI, MCP Registry)
 - Docker image and free-tier demo deployment
 - CI with GitHub Actions
