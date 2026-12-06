@@ -1,0 +1,24 @@
+# Keep secrets, real data and local clutter out of the image
+.env
+.env.*
+!.env.example
+database/
+metadata/
+*.db
+*.sqlite
+*.sqlite3
+*.docx
+Commands_aux
+estructura.txt
+.git/
+.github/
+tests/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+dist/
+build/
+*.egg-info/
+.venv/
+venv/
+.DS_Store

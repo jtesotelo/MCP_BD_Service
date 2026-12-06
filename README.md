@@ -104,6 +104,15 @@ tools = [{"type": "mcp", "server_label": "database",
 
 ChatGPT connectors and claude.ai custom connectors expect OAuth; bearer tokens work with VS Code, Cursor, Claude Code, the OpenAI and Anthropic APIs and the console client. OAuth support is on the roadmap.
 
+## Docker and deployment
+
+```bash
+export MCP_AUTH_TOKENS=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
+docker compose up --build        # http://localhost:8000/mcp, synthetic demo database
+```
+
+A multi-arch image is published to `ghcr.io/jtesotelo/mcp-bd-service`, and [render.yaml](render.yaml) deploys a free demo on Render in a few clicks. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for Render, Cloud Run, Hugging Face Spaces, your own PostgreSQL, and a production checklist.
+
 ## Console chat with a local model (Ollama)
 
 ```bash
@@ -179,13 +188,15 @@ src/mcp_bd_service/
 ├── catalog/             # semantic catalog + `catalog init`
 └── analytics/profile.py # column statistics
 server.json              # MCP Registry metadata
+Dockerfile, docker-compose.yml, render.yaml
+docs/DEPLOYMENT.md
 tests/
 ```
 
 ## Roadmap
 
 - OAuth 2.1 (for ChatGPT connectors and claude.ai)
-- Docker image and free-tier demo deployment
+- Audit log of queries
 
 ## License
 

@@ -1,0 +1,16 @@
+# Local run of the HTTP server in Docker.
+#   export MCP_AUTH_TOKENS=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
+#   docker compose up --build
+# Then connect a client to http://localhost:8000/mcp with that bearer token.
+services:
+  mcp:
+    build: .
+    image: mcp-bd-service:local
+    ports:
+      - "8000:8000"
+    environment:
+      MCP_AUTH_TOKENS: ${MCP_AUTH_TOKENS:?Set MCP_AUTH_TOKENS (see comment at the top)}
+      # Use your own database instead of the demo one:
+      # DATABASE_URL: postgresql+psycopg://readonly:password@host.docker.internal:5432/mydb
+      # MASKED_COLUMNS: email,phone
+    restart: unless-stopped
