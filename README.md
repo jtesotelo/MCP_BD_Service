@@ -69,6 +69,8 @@ MCP_BD_Service/
 
 El cliente inicia `src.mcp_server` como subproceso MCP usando stdio y descubre las herramientas disponibles automáticamente.
 
+La sesión es conversacional: conserva el historial, así que puedes hacer preguntas de seguimiento ("¿y en esa planta?", "ordénalo por duración"). Comandos: `/reset` borra el historial y `/salir` (o Ctrl+C) termina. El tamaño del historial, la ventana de contexto y el recorte de resultados grandes se ajustan en `.env` (ver `.env.example`).
+
 Para probar las herramientas sin LLM:
 
 ```bash

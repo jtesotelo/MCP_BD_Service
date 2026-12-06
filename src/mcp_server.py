@@ -1,3 +1,5 @@
+import os
+
 from mcp.server.fastmcp import FastMCP
 from src.database.repository import (
     list_plants,
@@ -10,7 +12,10 @@ from src.database.repository import (
     execute_readonly_query,
 )
 
-mcp = FastMCP("MCP_BD_Service")
+mcp = FastMCP(
+    "MCP_BD_Service",
+    log_level=os.getenv("FASTMCP_LOG_LEVEL", "INFO"),
+)
 
 @mcp.tool()
 def get_plants():
