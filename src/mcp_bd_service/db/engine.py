@@ -69,7 +69,8 @@ def get_engine() -> Engine:
             "BigQuery URLs must include the dataset: bigquery://PROJECT/DATASET"
         )
 
-    engine = create_engine(url, pool_pre_ping=True)
+    # BigQuery's client is stateless HTTP: a pre-ping would be an extra job per query.
+    engine = create_engine(url, pool_pre_ping=backend != "bigquery")
 
     read_only_sql = {
         "postgresql": "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY",
