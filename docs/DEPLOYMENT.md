@@ -84,11 +84,28 @@ DATABASE_URL=postgresql+psycopg://mcp_readonly:change-me@host/mydb?sslmode=requi
 
 Add `MASKED_COLUMNS` / `DENIED_TABLES` for personal data, and mount or bake in a catalog (`CATALOG_PATH`) for better answers.
 
+### Google BigQuery
+
+The image includes the BigQuery driver. Create a service account with the **BigQuery Data Viewer** and **BigQuery Job User** roles (add **Storage Object Viewer** for external/BigLake tables), download its JSON key and provide it as a **secret file**, never inside the image:
+
+```bash
+docker run --rm -p 8000:8000 \
+  -e MCP_AUTH_TOKENS="$MCP_AUTH_TOKENS" \
+  -e DATABASE_URL=bigquery://my-project/my_dataset \
+  -e GOOGLE_APPLICATION_CREDENTIALS=/secrets/key.json \
+  -e MAX_BYTES_BILLED=1000000000 \
+  -v /path/to/key.json:/secrets/key.json:ro \
+  ghcr.io/jtesotelo/mcp-bd-service
+```
+
+On Render, add the key as a *Secret File* and point `GOOGLE_APPLICATION_CREDENTIALS` to it. On Cloud Run, attach the service account to the service instead of using a key file.
+
 ## Production checklist
 
 - [ ] HTTPS only (all platforms above terminate TLS for you)
 - [ ] `MCP_AUTH_TOKENS`: random, at least 32 characters, one per client; rotate by adding the new one, then removing the old
-- [ ] Database user with `SELECT`-only grants; never the owner account
+- [ ] Database user with `SELECT`-only grants; never the owner account (BigQuery: Data Viewer + Job User roles only)
+- [ ] BigQuery: `MAX_BYTES_BILLED` sized to your budget, and a budget alert in Google Cloud
 - [ ] `MASKED_COLUMNS` / `DENIED_TABLES` for personal or sensitive data
 - [ ] `MCP_ALLOWED_HOSTS` set to your public hostname
 - [ ] Never deploy a real database file inside the image

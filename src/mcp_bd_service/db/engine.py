@@ -33,6 +33,10 @@ class QueryTimeout(Exception):
     pass
 
 
+class QueryTooExpensive(Exception):
+    pass
+
+
 def _sqlite_engine(database: str | None) -> Engine:
     if not database or database == ":memory:":
         raise ValueError("DATABASE_URL must point to a SQLite file.")
@@ -60,6 +64,10 @@ def get_engine() -> Engine:
 
     if backend == "sqlite":
         return _sqlite_engine(url.database)
+    if backend == "bigquery" and not (url.database or settings.db_schema):
+        raise ValueError(
+            "BigQuery URLs must include the dataset: bigquery://PROJECT/DATASET"
+        )
 
     engine = create_engine(url, pool_pre_ping=True)
 
@@ -83,8 +91,43 @@ def dialect_name() -> str:
     return get_engine().dialect.name
 
 
+def query_scope() -> tuple[str | None, str | None]:
+    """(catalog, schema) that queries may reference: BigQuery's project and
+    dataset, or DB_SCHEMA for other databases. None means unrestricted."""
+    settings = config.get_settings()
+    url = make_url(settings.database_url)
+    if url.get_backend_name() == "bigquery":
+        return url.host or None, settings.db_schema or url.database
+    return None, settings.db_schema
+
+
+def _limit_error(exc: Exception, timeout: float) -> Exception | None:
+    text = str(exc).lower()
+    if "bytesbilledlimitexceeded" in text or "limit for bytes billed" in text:
+        limit = config.get_settings().max_bytes_billed
+        return QueryTooExpensive(
+            f"Query would read more than {limit:,} bytes (MAX_BYTES_BILLED). "
+            "Select only the needed columns and filter on partition or "
+            "clustering columns; avoid SELECT *."
+        )
+    if (
+        "interrupted" in text
+        or "statement timeout" in text
+        or "max_execution_time" in text
+        or "timed out" in text
+    ):
+        return QueryTimeout(
+            f"Query exceeded the {timeout:g}s time limit. "
+            "Add filters or aggregate the data."
+        )
+    return None
+
+
 def sqlglot_dialect() -> str | None:
-    return SQLGLOT_DIALECTS.get(dialect_name())
+    # From the URL, so validating a query never needs a connection or
+    # cloud credentials.
+    backend = make_url(config.get_settings().database_url).get_backend_name()
+    return SQLGLOT_DIALECTS.get(backend)
 
 
 @contextmanager
@@ -109,19 +152,16 @@ def limited_connection() -> Iterator[Connection]:
             conn.exec_driver_sql(
                 f"SET SESSION MAX_EXECUTION_TIME = {int(timeout * 1000)}"
             )
+        elif name == "bigquery":
+            from mcp_bd_service.db import bigquery
+
+            conn.execution_options(job_config=bigquery.job_config(settings))
         try:
             yield conn
         except Exception as exc:
-            text = str(exc).lower()
-            if (
-                "interrupted" in text
-                or "statement timeout" in text
-                or "max_execution_time" in text
-            ):
-                raise QueryTimeout(
-                    f"Query exceeded the {timeout:g}s time limit. "
-                    "Add filters or aggregate the data."
-                ) from exc
+            friendly = _limit_error(exc, timeout)
+            if friendly is not None:
+                raise friendly from exc
             raise
         finally:
             if raw is not None:

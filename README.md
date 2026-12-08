@@ -4,7 +4,7 @@
 
 A **generic, read-only MCP server for SQL databases**. It knows nothing about your data in advance: it discovers tables, columns and relationships at runtime, so any MCP-capable LLM client (Claude, GitHub Copilot, Cursor, the OpenAI API, local models via Ollama...) can explore the database and answer questions about it.
 
-Works with any database SQLAlchemy supports: SQLite, PostgreSQL, MySQL/MariaDB, SQL Server, and others.
+Works with any database SQLAlchemy supports: SQLite, PostgreSQL, MySQL/MariaDB, SQL Server, **Google BigQuery** (including data lake tables), and others.
 
 ## Architecture
 
@@ -29,7 +29,7 @@ Works with any database SQLAlchemy supports: SQLite, PostgreSQL, MySQL/MariaDB, 
             │ db/engine.py        │  read-only connection,
             │ db/executor.py      │  timeouts, row limit, masking
             └──────┬──────────────┘
-          SQLite · PostgreSQL · MySQL · SQL Server · ...
+          SQLite · PostgreSQL · MySQL · SQL Server · BigQuery · ...
 ```
 
 The LLM follows a progressive workflow instead of receiving the whole schema at once: `list_tables` / `search_schema` → `describe_table` / `profile_column` → `run_query`.
@@ -38,7 +38,7 @@ The LLM follows a progressive workflow instead of receiving the whole schema at 
 
 ```bash
 pip install mcp-bd-service                 # SQLite included
-pip install "mcp-bd-service[postgres]"     # or [mysql], [mssql], [chat]
+pip install "mcp-bd-service[postgres]"     # or [mysql], [mssql], [bigquery], [chat]
 ```
 
 Or run it without installing, using [uv](https://docs.astral.sh/uv/):
@@ -70,6 +70,22 @@ Claude Desktop (`claude_desktop_config.json`); VS Code, Cursor and Claude Code u
 ```
 
 For PostgreSQL: `"args": ["--from", "mcp-bd-service[postgres]", "mcp-bd-service"]` and `"DATABASE_URL": "postgresql+psycopg://readonly:password@host/db"`. Use absolute paths for SQLite.
+
+## Google BigQuery and data lakes
+
+```bash
+pip install "mcp-bd-service[bigquery]"
+gcloud auth application-default login          # or GOOGLE_APPLICATION_CREDENTIALS=key.json
+mcp-bd-service --db-url "bigquery://my-project/my_dataset"
+```
+
+The server exposes the tables and views of one dataset, including external and BigLake tables over Cloud Storage. BigQuery bills by bytes read, so exploration is kept cheap:
+
+- Every query carries a bytes-billed cap (`MAX_BYTES_BILLED`, default 1 GB) and a job timeout; BigQuery rejects a bigger query before charging, and the LLM gets a clear message to select fewer columns or filter.
+- `sample_rows` uses the free table preview API and `list_tables` reads row counts from metadata, so neither scans data. Views and external tables show no row count.
+- Queries can only reference the configured project and dataset; `INFORMATION_SCHEMA` and other datasets are rejected.
+
+Read-only access comes from IAM: use a service account with only the **BigQuery Data Viewer** and **BigQuery Job User** roles (plus **Storage Object Viewer** for lake tables). Client config: `"args": ["--from", "mcp-bd-service[bigquery]", "mcp-bd-service"]` with `"DATABASE_URL": "bigquery://my-project/my_dataset"`.
 
 ## Remote access (Streamable HTTP)
 
@@ -150,9 +166,9 @@ Fill in the descriptions and synonyms; `mcp-bd-service sample-db` writes a compl
 
 Several independent layers:
 
-1. **Read-only connection**: SQLite opened with `mode=ro` + `query_only`; PostgreSQL/MySQL sessions set to read-only.
+1. **Read-only connection**: SQLite opened with `mode=ro` + `query_only`; PostgreSQL/MySQL sessions set to read-only; BigQuery through IAM roles.
 2. **Query validation** with `sqlglot`: exactly one `SELECT`/`WITH` statement; no DML/DDL, `PRAGMA`, `ATTACH`, `SELECT INTO`, locking clauses, dangerous functions (`load_extension`, `pg_read_file`, `pg_sleep`...) or system tables; only visible tables.
-3. **Limits**: `MAX_ROWS`, `QUERY_TIMEOUT_SECONDS`.
+3. **Limits**: `MAX_ROWS`, `QUERY_TIMEOUT_SECONDS`, and `MAX_BYTES_BILLED` on BigQuery.
 4. **Access control**: `ALLOWED_TABLES`, `DENIED_TABLES`, `MASKED_COLUMNS`.
 
 In production, also connect with a database user that only has `SELECT` grants. Do not expose the server to a network without authentication.
@@ -184,7 +200,7 @@ src/mcp_bd_service/
 ├── http_app.py          # Streamable HTTP: auth, rate limit, CORS
 ├── llm_client.py        # `mcp-bd-service chat` (Ollama)
 ├── sample_data.py       # `mcp-bd-service sample-db`
-├── db/                  # engine, introspection, query guard, executor
+├── db/                  # engine, introspection, query guard, executor, bigquery
 ├── catalog/             # semantic catalog + `catalog init`
 └── analytics/profile.py # column statistics
 server.json              # MCP Registry metadata

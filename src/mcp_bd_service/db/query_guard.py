@@ -60,8 +60,14 @@ def validate_query(
     visible_tables: Iterable[str],
     allowed_tables: Iterable[str] = (),
     denied_tables: Iterable[str] = (),
+    schema: str | None = None,
+    catalog: str | None = None,
 ) -> exp.Expression:
-    """Return the parsed query, or raise QueryRejected with a helpful message."""
+    """Return the parsed query, or raise QueryRejected with a helpful message.
+
+    ``schema`` / ``catalog``, when given, are the only schema (BigQuery
+    dataset) and catalog (BigQuery project) that tables may be qualified with.
+    """
     if not isinstance(sql, str) or not sql.strip():
         raise QueryRejected("Provide a SQL query.")
 
@@ -92,18 +98,30 @@ def validate_query(
     allowed = {t.lower() for t in allowed_tables}
     denied = {t.lower() for t in denied_tables}
     cte_names = {cte.alias_or_name.lower() for cte in statement.find_all(exp.CTE)}
+    only_schema = (schema or "").lower()
+    only_catalog = (catalog or "").lower()
 
     for table in statement.find_all(exp.Table):
         name = str(table.name or "").lower()
         if not name:
             continue  # table-valued function, e.g. json_each(...)
-        schema = str(table.db or "").lower()
-        if name in cte_names and not schema:
+        table_schema = str(table.db or "").lower()
+        table_catalog = str(table.catalog or "").lower()
+        if name in cte_names and not table_schema:
             continue
-        if schema in _SYSTEM_SCHEMAS or (
-            name not in visible and name.startswith(("sqlite_", "pg_"))
+        if (
+            table_schema in _SYSTEM_SCHEMAS
+            or name.split(".")[0] in _SYSTEM_SCHEMAS  # BigQuery INFORMATION_SCHEMA.X
+            or (name not in visible and name.startswith(("sqlite_", "pg_")))
         ):
             raise QueryRejected(f"System tables are not accessible: {table.sql()}.")
+        if (only_schema and table_schema and table_schema != only_schema) or (
+            only_catalog and table_catalog and table_catalog != only_catalog
+        ):
+            where = ".".join(p for p in (catalog, schema) if p)
+            raise QueryRejected(
+                f"Only tables in '{where}' are accessible, not {table.sql()}."
+            )
         if name in denied or (allowed and name not in allowed):
             raise QueryRejected(f"Access to table '{table.name}' is not allowed.")
         if name not in visible:

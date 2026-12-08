@@ -10,7 +10,7 @@ FROM python:3.12-slim AS build
 WORKDIR /src
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
-RUN pip wheel --no-cache-dir --wheel-dir /wheels ".[postgres,mysql]"
+RUN pip wheel --no-cache-dir --wheel-dir /wheels ".[postgres,mysql,bigquery]"
 
 FROM python:3.12-slim
 LABEL org.opencontainers.image.title="mcp-bd-service" \
@@ -24,7 +24,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 COPY --from=build /wheels /wheels
-RUN pip install --no-cache-dir --no-index --find-links=/wheels "mcp-bd-service[postgres,mysql]" \
+RUN pip install --no-cache-dir --no-index --find-links=/wheels "mcp-bd-service[postgres,mysql,bigquery]" \
     && rm -rf /wheels \
     && useradd --create-home --uid 10001 app
 

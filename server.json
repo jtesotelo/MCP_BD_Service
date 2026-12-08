@@ -2,24 +2,24 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.jtesotelo/mcp-bd-service",
   "title": "SQL Database Explorer",
-  "description": "Read-only MCP server to explore and query any SQL database: SQLite, PostgreSQL, MySQL...",
+  "description": "Read-only MCP server to explore and query SQL databases: SQLite, PostgreSQL, MySQL, BigQuery...",
   "repository": {
     "url": "https://github.com/jtesotelo/MCP_BD_Service",
     "source": "github"
   },
-  "version": "0.1.0",
+  "version": "0.2.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "mcp-bd-service",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
           "name": "DATABASE_URL",
-          "description": "SQLAlchemy URL of the database, e.g. sqlite:////path/data.db or postgresql+psycopg://user:pass@host/db",
+          "description": "SQLAlchemy URL of the database, e.g. sqlite:////path/data.db, postgresql+psycopg://user:pass@host/db or bigquery://project/dataset",
           "isRequired": true,
           "isSecret": true,
           "format": "string"
@@ -44,6 +44,20 @@
           "isRequired": false,
           "isSecret": false,
           "format": "string"
+        },
+        {
+          "name": "MAX_BYTES_BILLED",
+          "description": "BigQuery only: maximum bytes a single query may bill (default 1000000000 = 1 GB)",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "number"
+        },
+        {
+          "name": "GOOGLE_APPLICATION_CREDENTIALS",
+          "description": "BigQuery only: path to a service account key with BigQuery Data Viewer and Job User roles (optional with gcloud ADC)",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "filepath"
         }
       ]
     }

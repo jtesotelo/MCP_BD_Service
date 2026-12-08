@@ -158,6 +158,11 @@ def sa_table(info: TableInfo) -> TableClause:
 def row_count(info: TableInfo) -> int | None:
     try:
         with limited_connection() as conn:
+            if conn.dialect.name == "bigquery":
+                # Free metadata; counting a view or lake table would bill a scan.
+                from mcp_bd_service.db import bigquery
+
+                return bigquery.metadata_row_count(conn, info.name)
             return conn.execute(
                 select(func.count()).select_from(sa_table(info))
             ).scalar_one()

@@ -37,6 +37,7 @@ class Settings:
     db_schema: str | None = None
     max_rows: int = 200
     query_timeout_seconds: float = 10.0
+    max_bytes_billed: int = 1_000_000_000  # BigQuery: bytes a query may bill
     allowed_tables: frozenset[str] = field(default_factory=frozenset)
     denied_tables: frozenset[str] = field(default_factory=frozenset)
     masked_columns: frozenset[str] = field(default_factory=frozenset)
@@ -66,6 +67,7 @@ def get_settings() -> Settings:
         db_schema=env.get("DB_SCHEMA") or None,
         max_rows=int(env.get("MAX_ROWS", "200")),
         query_timeout_seconds=float(env.get("QUERY_TIMEOUT_SECONDS", "10")),
+        max_bytes_billed=int(env.get("MAX_BYTES_BILLED", "1000000000")),
         allowed_tables=_split(env.get("ALLOWED_TABLES")),
         denied_tables=_split(env.get("DENIED_TABLES")),
         masked_columns=_split(env.get("MASKED_COLUMNS")),
